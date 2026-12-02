@@ -18,22 +18,37 @@
     h2 { margin:0 0 12px; font-size:20px; }
     label { display:block; font-weight:700; margin:14px 0 7px; }
     select, textarea, input[type="text"] { width:100%; border:1px solid var(--line); border-radius:14px; padding:12px 13px; font:inherit; background:#fbfdff; }
-    textarea { min-height:92px; resize:vertical; }
     .row { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
     button { border:0; border-radius:999px; padding:11px 16px; font-weight:800; cursor:pointer; background:#e8eef5; color:var(--ink); }
     button.primary { background:var(--brand); color:white; }
     button.blue { background:var(--brand2); color:white; }
     button.danger { background:#fee2e2; color:var(--bad); }
     button:disabled { opacity:.55; cursor:not-allowed; }
+    .tabs { display:flex; gap:8px; margin-top:6px; }
+    .tabs button[aria-pressed="true"] { background:var(--brand); color:white; }
     .target { font-size:24px; line-height:1.35; background:#f0fdfa; border:1px solid #99f6e4; padding:16px; border-radius:16px; }
     .status { color:var(--muted); min-height:24px; margin-top:12px; }
     .status.warn { color:var(--warn); } .status.bad { color:var(--bad); } .status.good { color:var(--good); }
     audio { width:100%; margin-top:12px; }
     .meter { height:10px; background:#e5edf5; border-radius:999px; overflow:hidden; margin-top:12px; }
     .meter > div { height:100%; width:0%; background:linear-gradient(90deg,var(--brand),var(--brand2)); transition:width .2s; }
-    .result { white-space:pre-wrap; line-height:1.55; background:#fbfdff; border:1px solid var(--line); border-radius:16px; padding:14px; min-height:150px; }
+    .result { white-space:pre-wrap; line-height:1.55; background:#fbfdff; border:1px solid var(--line); border-radius:16px; padding:14px; min-height:110px; }
+    .diff { line-height:1.9; font-size:19px; background:#fbfdff; border:1px solid var(--line); border-radius:16px; padding:14px; min-height:80px; }
+    .w-ok { color:var(--good); font-weight:700; }
+    .w-missing { color:var(--bad); text-decoration:line-through; font-weight:700; }
+    .w-wrong { color:var(--bad); font-weight:700; background:#fee2e2; border-radius:6px; padding:0 4px; }
+    .w-extra { color:var(--warn); font-weight:700; background:#fef3c7; border-radius:6px; padding:0 4px; }
+    .score { font-size:34px; font-weight:900; }
     .small { color:var(--muted); font-size:14px; line-height:1.5; }
     .pill { display:inline-block; padding:4px 9px; border-radius:999px; background:#e0f2fe; color:#075985; font-size:13px; font-weight:700; margin-right:6px; }
+    .notes { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    .note { border:1px solid var(--line); border-radius:12px; padding:8px 11px; font-weight:800; background:#fbfdff; }
+    .note small { display:block; font-weight:600; color:var(--muted); }
+    .note.onkey { border-color:#86efac; background:#f0fdf4; }
+    .note.sharp { border-color:#fca5a5; background:#fef2f2; }
+    .note.flat { border-color:#93c5fd; background:#eff6ff; }
+    .note.missed { opacity:.6; }
+    canvas { width:100%; height:180px; border:1px solid var(--line); border-radius:16px; background:#fbfdff; margin-top:12px; }
     footer { max-width:1040px; margin:0 auto; padding:0 20px 34px; color:var(--muted); }
     a { color:var(--brand2); }
   </style>
@@ -42,33 +57,56 @@
   <header>
     <div>
       <h1>Speak and Improve</h1>
-      <p class="sub">Practise speaking or singing a line, record it in your browser, and get clear feedback on what Pollinations heard, what matched, and what to fix next.</p>
+      <p class="sub">Practise speaking with honest feedback: your recording is transcribed blind (the transcriber never sees your target line), then compared word by word on this page. Or switch to singing mode and get per-note pitch feedback.</p>
     </div>
     <polli-connect id="polli"></polli-connect>
   </header>
 
   <main>
     <section aria-labelledby="practice-title">
-      <h2 id="practice-title">1. Choose a line</h2>
-      <label for="sentenceSelect">Practice sentence</label>
-      <select id="sentenceSelect">
-        <option>The quick brown fox jumps over the lazy dog.</option>
-        <option>She sells seashells by the seashore.</option>
-        <option>I would like a cup of tea, please.</option>
-        <option>Practice makes progress, not perfection.</option>
-        <option>Twinkle, twinkle, little star, how I wonder what you are.</option>
-        <option>Red lorry, yellow lorry, red lorry, yellow lorry.</option>
-      </select>
-      <label for="customSentence">Or type your own line</label>
-      <input id="customSentence" type="text" placeholder="Type a sentence or lyric line" />
-      <div class="row">
-        <button id="useCustom" type="button">Use my line</button>
-        <button id="listenBtn" class="blue" type="button">Hear a model reading</button>
+      <h2 id="practice-title">1. Choose your practice</h2>
+      <div class="tabs" role="group" aria-label="Practice mode">
+        <button id="tabSpeak" type="button" aria-pressed="true">Speaking</button>
+        <button id="tabSing" type="button" aria-pressed="false">Singing</button>
       </div>
-      <label>Your target</label>
-      <div id="targetText" class="target">The quick brown fox jumps over the lazy dog.</div>
-      <audio id="modelAudio" controls hidden></audio>
-      <p class="small">Sign in with Pollinations first. Requests use your own Pollinations balance; this page never asks you to paste a key.</p>
+
+      <div id="speakSetup">
+        <label for="sentenceSelect">Practice sentence</label>
+        <select id="sentenceSelect">
+          <option>The quick brown fox jumps over the lazy dog.</option>
+          <option>She sells seashells by the seashore.</option>
+          <option>I would like a cup of tea, please.</option>
+          <option>Practice makes progress, not perfection.</option>
+          <option>Twinkle, twinkle, little star, how I wonder what you are.</option>
+          <option>Red lorry, yellow lorry, red lorry, yellow lorry.</option>
+        </select>
+        <label for="customSentence">Or type your own line</label>
+        <input id="customSentence" type="text" placeholder="Type a sentence or lyric line" />
+        <div class="row">
+          <button id="useCustom" type="button">Use my line</button>
+          <button id="listenBtn" class="blue" type="button">Hear a model reading</button>
+        </div>
+        <label>Your target</label>
+        <div id="targetText" class="target">The quick brown fox jumps over the lazy dog.</div>
+        <audio id="modelAudio" controls hidden></audio>
+      </div>
+
+      <div id="singSetup" hidden>
+        <label for="exerciseSelect">Singing exercise</label>
+        <select id="exerciseSelect">
+          <option value="scale">C major scale up (C D E F G A B C)</option>
+          <option value="twinkle">Twinkle twinkle (first phrase)</option>
+          <option value="fivenote">Five-note warm-up (C D E D C)</option>
+        </select>
+        <div class="row">
+          <button id="playMelodyBtn" class="blue" type="button">Play target melody</button>
+        </div>
+        <label>Target notes</label>
+        <div id="targetNotes" class="notes"></div>
+        <p class="small">Sing one note per beat, steady and clear. Your pitch is measured in your browser with WebAudio; singing audio is never uploaded.</p>
+      </div>
+
+      <p class="small">Sign in with Pollinations first. Speaking requests use your own Pollinations balance; this page never asks you to paste a key.</p>
     </section>
 
     <section aria-labelledby="record-title">
@@ -81,16 +119,33 @@
       <div class="meter" aria-hidden="true"><div id="levelBar"></div></div>
       <audio id="recordingAudio" controls hidden></audio>
       <div id="status" class="status">Ready when you are.</div>
-      <label>Transcript</label>
-      <div id="transcript" class="result">Your transcript will appear here.</div>
-      <label>Feedback</label>
-      <div id="feedback" class="result">Record a line, then choose Get feedback.</div>
-      <p class="small"><span class="pill">Transcription</span> Pollinations audio model <span class="pill">Feedback</span> Pollinations text model</p>
+
+      <div id="speakResults">
+        <label>What was heard (blind transcript)</label>
+        <div id="transcript" class="result">Your transcript will appear here. The transcriber is not given your target line.</div>
+        <label>Word-by-word comparison</label>
+        <div id="diffView" class="diff">Record a line, then choose Get feedback.</div>
+        <p class="small"><span class="w-ok">green</span> correct · <span class="w-missing">struck</span> missing · <span class="w-wrong">red</span> wrong word heard · <span class="w-extra">amber</span> extra word</p>
+        <label>Coach notes</label>
+        <div id="feedback" class="result">Your score and drill will appear here.</div>
+      </div>
+
+      <div id="singResults" hidden>
+        <label>Your pitch trace</label>
+        <canvas id="pitchCanvas" width="900" height="360"></canvas>
+        <label>Per-note feedback</label>
+        <div id="noteFeedback" class="notes"></div>
+        <div id="singScore" class="result">Record your singing, then choose Get feedback.</div>
+      </div>
+
+      <label>Your progress</label>
+      <div id="progress" class="result">No attempts yet this session.</div>
+      <p class="small"><span class="pill">Transcription</span> Pollinations audio model, blind <span class="pill">Comparison</span> word diff on this page <span class="pill">Singing</span> WebAudio pitch detection</p>
     </section>
   </main>
 
   <footer>
-    Built for Pollinations quest #20022. Audio is sent only when you choose Get feedback or Hear a model reading.
+    Built for Pollinations quest #20022. Speaking audio is sent only when you choose Get feedback or Hear a model reading. Singing pitch is measured locally.
   </footer>
 
 <script>
@@ -106,6 +161,7 @@ const customSentence = $("customSentence");
 const targetText = $("targetText");
 const statusEl = $("status");
 const transcriptEl = $("transcript");
+const diffEl = $("diffView");
 const feedbackEl = $("feedback");
 const recordBtn = $("recordBtn");
 const stopBtn = $("stopBtn");
@@ -114,7 +170,9 @@ const listenBtn = $("listenBtn");
 const recordingAudio = $("recordingAudio");
 const modelAudio = $("modelAudio");
 const levelBar = $("levelBar");
+const progressEl = $("progress");
 
+let mode = "speak";
 let mediaRecorder = null;
 let chunks = [];
 let recordingBlob = null;
@@ -122,44 +180,108 @@ let stream = null;
 let audioContext = null;
 let analyser = null;
 let raf = null;
+let pitchSamples = []; // {t: seconds, freq: Hz|null}
+let recordStartAt = 0;
+let attempts = [];
 
 function setStatus(message, kind = "") {
   statusEl.textContent = message;
   statusEl.className = "status" + (kind ? " " + kind : "");
 }
-
-function getApiKey() {
-  return polli && polli.apiKey ? polli.apiKey : "";
-}
-
+function getApiKey() { return polli && polli.apiKey ? polli.apiKey : ""; }
 function requireKey() {
   const key = getApiKey();
-  if (!key) {
-    setStatus("Sign in with Pollinations first, then try again.", "warn");
-    return "";
-  }
+  if (!key) { setStatus("Sign in with Pollinations first, then try again.", "warn"); return ""; }
   return key;
 }
+function currentTarget() { return targetText.textContent.trim(); }
 
-function currentTarget() {
-  return targetText.textContent.trim();
+/* ---------- mode tabs ---------- */
+$("tabSpeak").addEventListener("click", () => setMode("speak"));
+$("tabSing").addEventListener("click", () => setMode("sing"));
+function setMode(next) {
+  mode = next;
+  $("tabSpeak").setAttribute("aria-pressed", String(mode === "speak"));
+  $("tabSing").setAttribute("aria-pressed", String(mode === "sing"));
+  $("speakSetup").hidden = mode !== "speak";
+  $("singSetup").hidden = mode !== "sing";
+  $("speakResults").hidden = mode !== "speak";
+  $("singResults").hidden = mode !== "sing";
+  setStatus(mode === "speak" ? "Speaking mode: record the target line." : "Singing mode: play the melody, then sing it back.");
 }
 
+/* ---------- speaking setup ---------- */
 sentenceSelect.addEventListener("change", () => {
   targetText.textContent = sentenceSelect.value;
   customSentence.value = "";
 });
-
 $("useCustom").addEventListener("click", () => {
   const value = customSentence.value.trim();
-  if (!value) {
-    setStatus("Type a line first.", "warn");
-    return;
-  }
+  if (!value) { setStatus("Type a line first.", "warn"); return; }
   targetText.textContent = value;
   setStatus("Target updated.", "good");
 });
 
+/* ---------- word diff (local, honest) ---------- */
+function normWords(text) {
+  return text.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
+}
+// LCS alignment -> ops: {type:'ok'|'missing'|'extra'|'wrong', target?, heard?}
+function diffWords(targetTextIn, heardText) {
+  const t = normWords(targetTextIn);
+  const h = normWords(heardText);
+  const n = t.length, m = h.length;
+  const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
+    dp[i][j] = t[i] === h[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  }
+  const raw = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (t[i] === h[j]) { raw.push({ type: "ok", target: t[i] }); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { raw.push({ type: "missing", target: t[i] }); i++; }
+    else { raw.push({ type: "extra", heard: h[j] }); j++; }
+  }
+  while (i < n) raw.push({ type: "missing", target: t[i++] });
+  while (j < m) raw.push({ type: "extra", heard: h[j++] });
+  // Pair a missing immediately followed by an extra as a wrong word.
+  const ops = [];
+  for (let k = 0; k < raw.length; k++) {
+    if (raw[k].type === "missing" && raw[k + 1] && raw[k + 1].type === "extra") {
+      ops.push({ type: "wrong", target: raw[k].target, heard: raw[k + 1].heard });
+      k++;
+    } else ops.push(raw[k]);
+  }
+  const ok = ops.filter((o) => o.type === "ok").length;
+  const score = n ? Math.round((ok / n) * 100) : 0;
+  return { ops, score, targetCount: n, okCount: ok };
+}
+function renderDiff(diff) {
+  diffEl.innerHTML = "";
+  for (const op of diff.ops) {
+    const span = document.createElement("span");
+    if (op.type === "ok") { span.className = "w-ok"; span.textContent = op.target; }
+    else if (op.type === "missing") { span.className = "w-missing"; span.textContent = op.target; span.title = "missing"; }
+    else if (op.type === "wrong") { span.className = "w-wrong"; span.textContent = op.heard; span.title = "heard instead of: " + op.target; }
+    else { span.className = "w-extra"; span.textContent = op.heard; span.title = "extra word"; }
+    diffEl.appendChild(span);
+    diffEl.appendChild(document.createTextNode(" "));
+  }
+  if (!diff.ops.length) diffEl.textContent = "Nothing to compare yet.";
+}
+function diffSummary(diff) {
+  const missing = diff.ops.filter((o) => o.type === "missing").map((o) => o.target);
+  const wrong = diff.ops.filter((o) => o.type === "wrong").map((o) => o.target + " heard as " + o.heard);
+  const extra = diff.ops.filter((o) => o.type === "extra").map((o) => o.heard);
+  return { missing, wrong, extra };
+}
+function logAttempt(label, score) {
+  attempts.push({ label, score });
+  const best = Math.max(...attempts.map((a) => a.score));
+  progressEl.textContent = attempts.map((a, idx) => "Attempt " + (idx + 1) + " (" + a.label + "): " + a.score + "%").join("\n") + "\nBest so far: " + best + "%";
+}
+
+/* ---------- recording + pitch capture ---------- */
 async function startRecording() {
   if (!navigator.mediaDevices || !window.MediaRecorder) {
     setStatus("This browser does not support microphone recording.", "bad");
@@ -169,6 +291,7 @@ async function startRecording() {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     chunks = [];
     recordingBlob = null;
+    pitchSamples = [];
     feedbackBtn.disabled = true;
     mediaRecorder = new MediaRecorder(stream);
     mediaRecorder.ondataavailable = (event) => {
@@ -186,30 +309,36 @@ async function startRecording() {
       setStatus("Recording ready. Choose Get feedback.", "good");
     };
     mediaRecorder.start();
+    recordStartAt = performance.now();
     recordBtn.disabled = true;
     stopBtn.disabled = false;
-    setStatus("Recording... speak or sing the target line.");
+    setStatus(mode === "speak" ? "Recording... speak the target line." : "Recording... sing the melody, one note per beat.");
     startMeter(stream);
   } catch (error) {
     setStatus("Microphone permission was not granted.", "bad");
   }
 }
-
 function stopRecording() {
   if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
 }
-
 function startMeter(mediaStream) {
   try {
     audioContext = new (window.AudioContext || window.webkitAudioContext)();
     analyser = audioContext.createAnalyser();
+    analyser.fftSize = 2048;
     const source = audioContext.createMediaStreamSource(mediaStream);
     source.connect(analyser);
-    const data = new Uint8Array(analyser.frequencyBinCount);
+    const freqData = new Uint8Array(analyser.frequencyBinCount);
+    const timeData = new Float32Array(analyser.fftSize);
     const tick = () => {
-      analyser.getByteFrequencyData(data);
-      const avg = data.reduce((a, b) => a + b, 0) / data.length;
+      analyser.getByteFrequencyData(freqData);
+      const avg = freqData.reduce((a, b) => a + b, 0) / freqData.length;
       levelBar.style.width = Math.min(100, avg * 1.8) + "%";
+      if (mode === "sing") {
+        analyser.getFloatTimeDomainData(timeData);
+        const freq = detectPitch(timeData, audioContext.sampleRate);
+        pitchSamples.push({ t: (performance.now() - recordStartAt) / 1000, freq });
+      }
       raf = requestAnimationFrame(tick);
     };
     tick();
@@ -217,23 +346,155 @@ function startMeter(mediaStream) {
     levelBar.style.width = "35%";
   }
 }
-
 function stopMeter() {
   if (raf) cancelAnimationFrame(raf);
   levelBar.style.width = "0%";
   if (audioContext) audioContext.close().catch(() => {});
 }
-
 recordBtn.addEventListener("click", startRecording);
 stopBtn.addEventListener("click", stopRecording);
 
+/* ---------- pitch detection (autocorrelation) ---------- */
+function detectPitch(buf, sampleRate) {
+  let rms = 0;
+  for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+  rms = Math.sqrt(rms / buf.length);
+  if (rms < 0.01) return null;
+  let r1 = 0, r2 = buf.length - 1;
+  const threshold = 0.2;
+  for (let i = 0; i < buf.length / 2; i++) if (Math.abs(buf[i]) < threshold) { r1 = i; break; }
+  for (let i = 1; i < buf.length / 2; i++) if (Math.abs(buf[buf.length - i]) < threshold) { r2 = buf.length - i; break; }
+  const b = buf.slice(r1, r2);
+  const c = new Array(b.length).fill(0);
+  for (let i = 0; i < b.length; i++) for (let j = 0; j < b.length - i; j++) c[i] += b[j] * b[j + i];
+  let d = 0;
+  while (d + 1 < c.length && c[d] > c[d + 1]) d++;
+  let maxVal = -1, maxPos = -1;
+  for (let i = d; i < c.length; i++) if (c[i] > maxVal) { maxVal = c[i]; maxPos = i; }
+  let T0 = maxPos;
+  if (T0 <= 0) return null;
+  const x1 = c[T0 - 1] || 0, x2 = c[T0], x3 = c[T0 + 1] || 0;
+  const a = (x1 + x3 - 2 * x2) / 2, bb = (x3 - x1) / 2;
+  if (a) T0 = T0 - bb / (2 * a);
+  const freq = sampleRate / T0;
+  return freq > 50 && freq < 1200 ? freq : null;
+}
+function freqToMidi(f) { return 69 + 12 * Math.log2(f / 440); }
+function centsOff(freq, targetFreq) { return Math.round(1200 * Math.log2(freq / targetFreq)); }
+
+/* ---------- singing exercises ---------- */
+const NOTE_FREQ = { C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.0, A4: 440.0, B4: 493.88, C5: 523.25 };
+const EXERCISES = {
+  scale: ["C4", "D4", "E4", "F4", "G4", "A4", "B4", "C5"],
+  twinkle: ["C4", "C4", "G4", "G4", "A4", "A4", "G4"],
+  fivenote: ["C4", "D4", "E4", "D4", "C4"]
+};
+function currentNotes() { return EXERCISES[$("exerciseSelect").value] || EXERCISES.scale; }
+function renderTargetNotes() {
+  const wrap = $("targetNotes");
+  wrap.innerHTML = "";
+  for (const n of currentNotes()) {
+    const div = document.createElement("div");
+    div.className = "note";
+    div.innerHTML = n + "<small>" + NOTE_FREQ[n].toFixed(0) + " Hz</small>";
+    wrap.appendChild(div);
+  }
+}
+$("exerciseSelect").addEventListener("change", renderTargetNotes);
+renderTargetNotes();
+
+$("playMelodyBtn").addEventListener("click", async () => {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const notes = currentNotes();
+  const beat = 0.55;
+  notes.forEach((n, idx) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = NOTE_FREQ[n];
+    osc.type = "sine";
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime + idx * beat);
+    gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + idx * beat + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * beat + beat * 0.92);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(ctx.currentTime + idx * beat);
+    osc.stop(ctx.currentTime + idx * beat + beat);
+  });
+  setStatus("Playing the target melody. Sing it back at the same pace.", "good");
+});
+
+function analyzeSinging() {
+  const notes = currentNotes();
+  const voiced = pitchSamples.filter((s) => s.freq);
+  const duration = pitchSamples.length ? pitchSamples[pitchSamples.length - 1].t : 0;
+  const results = [];
+  if (!voiced.length || duration <= 0) {
+    return { results: notes.map((n) => ({ note: n, label: "missed", cents: null })), score: 0, duration };
+  }
+  const windowLen = duration / notes.length;
+  notes.forEach((note, idx) => {
+    const inWindow = voiced.filter((s) => s.t >= idx * windowLen && s.t < (idx + 1) * windowLen).map((s) => s.freq).sort((a, b) => a - b);
+    if (!inWindow.length) { results.push({ note, label: "missed", cents: null }); return; }
+    const median = inWindow[Math.floor(inWindow.length / 2)];
+    const cents = centsOff(median, NOTE_FREQ[note]);
+    const label = Math.abs(cents) <= 50 ? "on-key" : cents > 50 ? "sharp" : "flat";
+    results.push({ note, label, cents, heard: Math.round(median) });
+  });
+  const onKey = results.filter((r) => r.label === "on-key").length;
+  return { results, score: Math.round((onKey / notes.length) * 100), duration };
+}
+function drawPitchTrace(analysis) {
+  const canvas = $("pitchCanvas");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const notes = currentNotes();
+  const midis = notes.map((n) => freqToMidi(NOTE_FREQ[n]));
+  const lo = Math.min(...midis) - 3, hi = Math.max(...midis) + 3;
+  const y = (m) => H - ((m - lo) / (hi - lo)) * (H - 30) - 15;
+  const duration = Math.max(analysis.duration, 0.1);
+  const x = (t) => (t / duration) * (W - 20) + 10;
+  ctx.strokeStyle = "#d8e2ec";
+  notes.forEach((n, idx) => {
+    const x0 = x((idx / notes.length) * duration), x1 = x(((idx + 1) / notes.length) * duration);
+    ctx.fillStyle = idx % 2 ? "rgba(37,99,235,.05)" : "rgba(15,118,110,.06)";
+    ctx.fillRect(x0, 0, x1 - x0, H);
+    ctx.beginPath(); ctx.moveTo(x0, y(midis[idx])); ctx.lineTo(x1, y(midis[idx]));
+    ctx.strokeStyle = "#0f766e"; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = "#17202a"; ctx.font = "bold 20px sans-serif";
+    ctx.fillText(n, x0 + 6, 24);
+  });
+  ctx.fillStyle = "#2563eb";
+  for (const s of pitchSamples) {
+    if (!s.freq) continue;
+    ctx.beginPath();
+    ctx.arc(x(s.t), y(freqToMidi(s.freq)), 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+function renderSinging(analysis) {
+  drawPitchTrace(analysis);
+  const wrap = $("noteFeedback");
+  wrap.innerHTML = "";
+  for (const r of analysis.results) {
+    const div = document.createElement("div");
+    div.className = "note " + (r.label === "on-key" ? "onkey" : r.label);
+    const detail = r.cents === null ? "not heard" : (r.cents > 0 ? "+" : "") + r.cents + " cents" + (r.heard ? " (" + r.heard + " Hz)" : "");
+    div.innerHTML = r.note + " · " + r.label + "<small>" + detail + "</small>";
+    wrap.appendChild(div);
+  }
+  $("singScore").innerHTML = "<span class='score'>" + analysis.score + "%</span> of notes on-key. " +
+    (analysis.score >= 80 ? "Strong singing. Try the next exercise." : analysis.score >= 50 ? "Close. Watch the sharp/flat notes and sing them slower." : "Play the melody again and match one note at a time.");
+}
+
+/* ---------- transcription: BLIND (no target in the prompt) ---------- */
 async function transcribe(key) {
   const ext = recordingBlob.type.includes("mp4") ? "m4a" : recordingBlob.type.includes("ogg") ? "ogg" : "webm";
   const form = new FormData();
   form.append("file", recordingBlob, "practice." + ext);
   form.append("model", TRANSCRIBE_MODEL);
   form.append("response_format", "json");
-  form.append("prompt", "Target line: " + currentTarget());
+  // Deliberately no "prompt" field: the transcriber must not see the target line,
+  // otherwise it hides the very mistakes this app exists to find.
   const response = await fetch(API + "/v1/audio/transcriptions", {
     method: "POST",
     headers: { Authorization: "Bearer " + key },
@@ -243,13 +504,14 @@ async function transcribe(key) {
   const data = await response.json();
   return (data.text || data.transcript || "").trim();
 }
-
-async function feedbackFor(key, transcript) {
+async function coachNotes(key, diff, transcript) {
+  const s = diffSummary(diff);
   const prompt = [
-    "You are a kind speaking and singing coach.",
+    "You are a kind speaking coach. A learner read a target line aloud. The transcript below was produced blind, then compared word by word on the page.",
     "Target line: " + currentTarget(),
-    "Transcript heard: " + transcript,
-    "Compare them. Give: 1) match score out of 100, 2) words that were clear, 3) words or sounds to practise, 4) one short drill. Be specific and encouraging. If the transcript is empty or unrelated, say so gently and suggest recording closer to the microphone."
+    "Transcript heard: " + (transcript || "(empty)"),
+    "Local comparison: score " + diff.score + "% (" + diff.okCount + "/" + diff.targetCount + " words correct). Missing: " + (s.missing.join(", ") || "none") + ". Wrong: " + (s.wrong.join("; ") || "none") + ". Extra: " + (s.extra.join(", ") || "none") + ".",
+    "Give: 1) one sentence of encouragement naming what was clear, 2) the sounds to practise based on the wrong/missing words, 3) one short drill. Do not invent errors beyond the comparison above."
   ].join("\n");
   const response = await fetch(API + "/v1/chat/completions", {
     method: "POST",
@@ -269,17 +531,29 @@ async function feedbackFor(key, transcript) {
 }
 
 feedbackBtn.addEventListener("click", async () => {
+  if (!recordingBlob) return;
+  if (mode === "sing") {
+    const analysis = analyzeSinging();
+    renderSinging(analysis);
+    logAttempt("singing", analysis.score);
+    setStatus("Pitch feedback ready. Sing it again and compare.", "good");
+    return;
+  }
   const key = requireKey();
-  if (!key || !recordingBlob) return;
+  if (!key) return;
   feedbackBtn.disabled = true;
   transcriptEl.textContent = "Listening...";
   feedbackEl.textContent = "Preparing feedback...";
   try {
-    setStatus("Transcribing your recording...");
+    setStatus("Transcribing blind (target not shared with the transcriber)...");
     const transcript = await transcribe(key);
     transcriptEl.textContent = transcript || "(No speech detected.)";
-    setStatus("Comparing with the target line...");
-    feedbackEl.textContent = await feedbackFor(key, transcript);
+    const diff = diffWords(currentTarget(), transcript);
+    renderDiff(diff);
+    logAttempt("speaking", diff.score);
+    setStatus("Comparing word by word...");
+    feedbackEl.innerHTML = "<span class='score'>" + diff.score + "%</span> words correct (" + diff.okCount + "/" + diff.targetCount + ").\n\n";
+    feedbackEl.textContent += await coachNotes(key, diff, transcript);
     setStatus("Feedback ready. Try once more and compare.", "good");
   } catch (error) {
     setStatus(error.message || "Something went wrong.", "bad");
